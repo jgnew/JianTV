@@ -49,15 +49,6 @@ public class LibraryAppsTest {
                 "Alpha", "pkg.b", alphabet) < 0);
     }
 
-    private static final long DAY = 24L * 60 * 60 * 1000;
-
-    @Test public void recentMeansFirstInstalledWithinSevenDaysAndNotAnUnknownOrFutureDate() {
-        long now = 100 * DAY;
-        assertTrue(LibraryApps.recent(now - 7 * DAY, now));
-        assertFalse(LibraryApps.recent(now - 7 * DAY - 1, now));
-        assertFalse(LibraryApps.recent(0, now));
-        assertFalse(LibraryApps.recent(now + 1, now));
-    }
     @Test public void themeAndTvDefaultsStayInPlaceUntilTheOwnerChoosesAnApp() {
         assertTrue(LibraryApps.visible(true, false, false));
         assertFalse(LibraryApps.visible(true, true, false));

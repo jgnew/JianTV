@@ -125,9 +125,8 @@
     <string name="library_remove_shortcut">Remove from Home</string>
     <string name="library_app_info">App info</string>
     <string name="library_save_failed">Could not save the shortcut</string>
-    <string name="library_recent">New · Add to Home</string>
-    <string name="library_hint_add">Press to add to Home · Hold to move</string>
-    <string name="library_hint_open">Press to open · Hold to move</string>
+    <string name="library_hint_add">Click to add to Home · Hold to move</string>
+    <string name="library_hint_open">Click to open · Hold to add to Home</string>
     <!-- Race-weekend panel (RaceWeekend). -->
     <string name="race_kicker">Round %1$d · %2$s · %3$s</string>
     <string name="race_kicker_no_place">Round %1$d · %2$s</string>

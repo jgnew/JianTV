@@ -20,7 +20,6 @@ import java.util.function.IntPredicate;
 /** Home shortcut choices made from the library, separate from theme defaults and tile ordering. */
 final class LibraryApps {
     static final int MAX_ADDED = 128;
-    private static final long RECENT_MS = 7L * 24 * 60 * 60 * 1000;
     private static final int MAX_BYTES = MAX_ADDED * 256;
 
     private LibraryApps() { }
@@ -117,10 +116,6 @@ final class LibraryApps {
      *  changes it; otherwise an app on Home opens, and with library_ok_opens every app does. */
     static boolean okOpens(boolean selection, boolean openAll, boolean onHome) {
         return !selection && (openAll || onHome);
-    }
-
-    static boolean recent(long installedAt, long now) {
-        return installedAt > 0 && installedAt <= now && now - installedAt <= RECENT_MS;
     }
 
     /** After adding a shortcut, prefer another missing app; otherwise stay by a neighbour. */

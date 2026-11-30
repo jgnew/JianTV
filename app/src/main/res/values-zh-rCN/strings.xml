@@ -102,9 +102,8 @@
     <string name="library_remove_shortcut">从主屏幕隐藏</string>
     <string name="library_app_info">应用信息</string>
     <string name="library_save_failed">无法保存快捷方式</string>
-    <string name="library_recent">新安装 · 添加到主屏幕</string>
-    <string name="library_hint_add">按下添加到主屏幕 · 长按移动</string>
-    <string name="library_hint_open">按下打开 · 长按移动</string>
+    <string name="library_hint_add">点击添加到主屏幕 · 长按移动</string>
+    <string name="library_hint_open">点击打开 · 长按添加到主屏幕</string>
     <string name="race_kicker">第 %1$d 站 · %2$s · %3$s</string>
     <string name="race_kicker_no_place">第 %1$d 站 · %2$s</string>
     <string name="race_next">%1$s · %2$s后</string>

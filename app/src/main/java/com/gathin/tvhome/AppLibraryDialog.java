@@ -139,11 +139,8 @@ final class AppLibraryDialog {
     private String selectedPackage;
     private int selectedPosition;
     private int selectedOffset;
-    private final Map<String, Long> installTimes = new HashMap<>();
     /** Package -> lastUpdateTime: the kept icon for a package is dropped when the app it belongs to changed. */
     private final Map<String, Long> updateTimes = new HashMap<>();
-    /** Packages installed within the week, worked out once per fill instead of once per card bound. */
-    private final Set<String> recentPackages = new HashSet<>();
     private final Map<String, String> labels = new HashMap<>();
     /** package -> rank from library_order.txt, read on LOADER with the catalogue. */
     private final Map<String, Integer> ranks = new HashMap<>();
@@ -151,7 +148,6 @@ final class AppLibraryDialog {
     private String carriedPackage;
     /** Reused by the reveal after each swap; a fresh Rect there was garbage on every arrow press. */
     private final Rect revealRect = new Rect();
-    private long catalogTime;
     private PopupWindow actionPopup;
     private RecyclerView catalog;
     /** The adapter built by showCatalog, kept for the one-card swaps of Move. */
@@ -240,7 +236,8 @@ final class AppLibraryDialog {
         View decor = activity.getWindow().getDecorView();
         catalogWidth = Math.min(dp(800), Math.max(dp(200), decor.getWidth() - dp(64)));
         int width = catalogWidth;
-        int height = dp(280);
+        // 面板高度与卡片同步：卡片 136 + 外间距 4 + 列表上下内边距 16 + 标题 44 + 提示 26 + 面板上下内边距 20 = 246dp。
+        int height = dp(246);
         // No dim behind it: the panel is glass already, and darkening Home under it only made the library look
         // heavier than the tiles it came from. Theme.LibraryDialog turns the dialog's own dim off; LibraryWindow
         // also clears the flag once the window is up.
@@ -311,7 +308,6 @@ final class AppLibraryDialog {
                 }
             }
             Map<String, String> names = new HashMap<>();
-            Map<String, Long> installed = new HashMap<>();
             Map<String, Long> updatedTimes = new HashMap<>();
             // One binder call for every package: getPackageInfo() per app was one IPC each, sixty of them per open.
             Map<String, PackageInfo> packageInfos = new HashMap<>();
@@ -320,12 +316,7 @@ final class AppLibraryDialog {
                 String pkg = entry.getKey();
                 long updated = 0;
                 PackageInfo info = packageInfos.get(pkg);
-                if (info != null) {
-                    installed.put(pkg, info.firstInstallTime);
-                    updated = info.lastUpdateTime;
-                } else {
-                    installed.put(pkg, 0L);
-                }
+                if (info != null) updated = info.lastUpdateTime;
                 updatedTimes.put(pkg, updated);
                 Known known = KNOWN.get(pkg);
                 if (known == null || known.updated != updated) {
@@ -341,8 +332,6 @@ final class AppLibraryDialog {
                 if (closed || !loads.isLatest(load)) return;
                 tvPackages.clear();
                 tvPackages.addAll(tv);
-                installTimes.clear();
-                installTimes.putAll(installed);
                 updateTimes.clear();
                 updateTimes.putAll(updatedTimes);
                 labels.clear();
@@ -382,11 +371,6 @@ final class AppLibraryDialog {
         // the catalogue on the next fill, hiding it on Home brings it back.
         catalogue.removeIf(app -> onHome.test(app.activityInfo.packageName));
         apps = catalogue;
-        catalogTime = System.currentTimeMillis();
-        recentPackages.clear();
-        for (Map.Entry<String, Long> entry : installTimes.entrySet()) {
-            if (LibraryApps.recent(entry.getValue(), catalogTime)) recentPackages.add(entry.getKey());
-        }
         Collator collator = collator();
         apps.sort((a, b) -> {
             String pa = a.activityInfo.packageName, pb = b.activityInfo.packageName;
@@ -469,7 +453,7 @@ final class AppLibraryDialog {
 
     private void showCatalog() {
         stopHighlight();
-        resize(catalogWidth, dp(280));
+        resize(catalogWidth, dp(246));
         panel.removeAllViews();
         LinearLayout header = new LinearLayout(activity);
         header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
@@ -516,7 +500,7 @@ final class AppLibraryDialog {
         highlight.setAlpha(0f);
         highlight.setFocusable(false);
         highlight.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        shelf.addView(highlight, new FrameLayout.LayoutParams(dp(144), dp(180)));
+        shelf.addView(highlight, new FrameLayout.LayoutParams(dp(144), dp(148)));
         scrollOffset = 0;
         spring = new SpringAnimation(highlight, new FloatPropertyCompat<View>("libraryScrollX") {
             @Override public float getValue(View view) { return view.getTranslationX() + scrollOffset; }
@@ -834,7 +818,9 @@ final class AppLibraryDialog {
 
         @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             FrameLayout row = new FrameLayout(activity);
-            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(dp(132), dp(170));
+            // 卡片高度按内容收紧：上内边距 12 + 图标 60 + 名称上间距 10 + 名称 44 + 下内边距 10 = 136dp。
+            // 原来留 170dp 是给已移除的副标题占位，留着会在卡片底部空出一条。
+            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(dp(132), dp(136));
             params.setMargins(dp(6), dp(2), dp(6), dp(2));
             row.setLayoutParams(params);
             row.setPadding(dp(10), dp(12), dp(10), dp(10));
@@ -842,7 +828,7 @@ final class AppLibraryDialog {
             row.setClickable(true);
             LinearLayout content = new LinearLayout(activity);
             content.setOrientation(LinearLayout.VERTICAL);
-            content.setGravity(Gravity.CENTER_HORIZONTAL);
+            content.setGravity(Gravity.CENTER);   // 图标 + 名称作为一组在卡片内垂直居中
             row.addView(content, new FrameLayout.LayoutParams(-1, -1));
             ImageView icon = new ImageView(activity);
             icon.setId(R.id.icon);
@@ -852,18 +838,16 @@ final class AppLibraryDialog {
             name.setId(R.id.title);
             name.setGravity(Gravity.CENTER);
             name.setMaxLines(2);
-            LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, dp(44));
+            // 名称高度随文字走（最多两行）。原来钉死 44dp 是为两行预留的盒子，
+            // 单行名字在盒子里居中后就整体下沉、卡片底边空出一条，看着不居中。
+            LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
             nameParams.topMargin = dp(10);
             content.addView(name, nameParams);
-            TextView status = text("", 11, 0xBBFFFFFF);
-            status.setId(R.id.status);
-            status.setGravity(Gravity.CENTER);
-            status.setMaxLines(2);
-            content.addView(status, new LinearLayout.LayoutParams(-1, -2));
+            // 卡片只保留图标和名称：原来下方的“添加到主屏幕 / 新安装”副标题已按需求移除。
             name.setEllipsize(TextUtils.TruncateAt.END);
             // One background per holder: setting it again on every bind allocates a drawable and re-lays the row.
             row.setBackground(surface(0x0CFFFFFF, 18));
-            final Row holder = new Row(row, icon, name, status);
+            final Row holder = new Row(row, icon, name);
             // Built once per holder: the set was allocated on every bind before. They sit on the card inside
             // the row, which holds the focus, while the row still takes a touch tap.
             final View.OnClickListener tap = v -> {
@@ -923,15 +907,9 @@ final class AppLibraryDialog {
             String pkg = app.activityInfo.packageName;
             holder.itemView.setAlpha(carriedPackage == null || pkg.equals(carriedPackage) ? 1f : 0.45f);
             bindIcon(holder.icon, app);
-            // Every card says where it stands: press adds it to Home, hold offers the app's menu.
-            int status = !selectionMode && recentPackages.contains(pkg) ? R.string.library_recent : R.string.library_add_home;
             String title = label(app);
             // Move rebinds every card on each arrow, and setText re-lays the row out: set only what changed.
             if (!title.contentEquals(holder.title.getText())) holder.title.setText(title);
-            if (holder.statusRes != status) {
-                holder.statusRes = status;
-                holder.status.setText(status);
-            }
         }
         @Override public int getItemCount() { return apps.size(); }
     }
@@ -1010,15 +988,11 @@ final class AppLibraryDialog {
     private static final class Row extends RecyclerView.ViewHolder {
         final ImageView icon;
         final TextView title;
-        final TextView status;
-        /** The status string on screen, as a resource id: a rebind skips setText when it is the same one. */
-        int statusRes;
 
-        Row(View view, ImageView icon, TextView title, TextView status) {
+        Row(View view, ImageView icon, TextView title) {
             super(view);
             this.icon = icon;
             this.title = title;
-            this.status = status;
         }
     }
 }
